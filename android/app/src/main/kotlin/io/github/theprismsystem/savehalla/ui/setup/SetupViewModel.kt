@@ -22,11 +22,13 @@ import io.github.theprismsystem.savehalla.work.StartHelperWorker
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import io.github.theprismsystem.savehalla.work.firstSync
+import io.github.theprismsystem.savehalla.work.noteStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
@@ -113,6 +115,12 @@ class SetupViewModel(
                 local.update { it.copy(reached = next, helper = HelperUi(starters)) }
             }.flowOn(Dispatchers.IO)
             .launchIn(screenScope)
+        screenScope.launch {
+            // The start file is gone once its time is up, so its steps go too.
+            graph.helperProblem.filter { it == LaunchResult.NeedsTap }.collect {
+                local.update { it.copy(helper = it.helper.withoutStartFile()) }
+            }
+        }
     }
 
     private suspend fun next(settings: Settings): SetupStep {
@@ -156,13 +164,19 @@ class SetupViewModel(
     fun startHelper(starter: String) {
         local.update { it.copy(helper = it.helper.copy(starting = true, problem = null)) }
         screenScope.launch(Dispatchers.IO) {
-            val launched = graph.launcher(screenScope).ensureRunning(starter)
-            if (launched is LaunchResult.Running) {
-                graph.settings.update { it.copy(starter = launched.hello.starter) }
-                launched.session.close()
+            var problem: LaunchResult? = null
+            try {
+                val launched = graph.launcher(screenScope).ensureRunning(starter, byPlayer = true)
+                problem = launched.takeUnless { it is LaunchResult.Running }
+                graph.noteStart(launched, byPlayer = true)
+                if (launched is LaunchResult.Running) {
+                    launched.session.close()
+                    graph.settings.update { it.copy(starter = launched.hello.starter) }
+                }
+            } finally {
+                // The player can try again, also when the settings could not be written.
+                local.update { it.copy(helper = it.helper.copy(starting = false, problem = problem)) }
             }
-            val problem = launched.takeUnless { it is LaunchResult.Running }
-            local.update { it.copy(helper = it.helper.copy(starting = false, problem = problem)) }
             refresh()
         }
     }

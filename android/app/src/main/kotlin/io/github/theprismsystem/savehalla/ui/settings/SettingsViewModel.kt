@@ -16,6 +16,7 @@ import io.github.theprismsystem.savehalla.ui.setup.DataPicker
 import io.github.theprismsystem.savehalla.ui.tickEvery
 import io.github.theprismsystem.savehalla.work.StartHelperWorker
 import io.github.theprismsystem.savehalla.work.askHelper
+import io.github.theprismsystem.savehalla.work.noteStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -69,7 +70,7 @@ class SettingsViewModel(
         return SettingsUiState(
             settings,
             server,
-            HelperCardState(hello != null, hello?.starter, hello?.startedAtMs),
+            HelperCardState(hello != null, hello?.starter, hello?.startedAtMs, graph.helperProblem.value),
             uploads,
             graph.times
                 .read()
@@ -146,11 +147,15 @@ class SettingsViewModel(
         }
     }
 
-    /** Stops the helper and starts a new one, which is told the watched emulators again. */
-    fun restartHelper() {
+    /**
+     * Stops the helper and starts a new one, which is told the watched emulators again. [fromFile] makes the start
+     * file for it, for a player whose root didn't start the helper.
+     */
+    fun restartHelper(fromFile: Boolean = false) {
         screenScope.launch(Dispatchers.IO) {
             val settings = graph.settings.read()
-            val launched = graph.launcher(screenScope).restart(settings.starter)
+            val launched = graph.launcher(screenScope).restart(if (fromFile) StartFile.STARTER else settings.starter)
+            graph.noteStart(launched, byPlayer = true)
             if (launched is LaunchResult.Running) {
                 try {
                     launched.session.call { settings.watchRequest(it, graph.definitions) }

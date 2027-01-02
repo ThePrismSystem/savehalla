@@ -12,11 +12,13 @@ import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.start.LaunchResult
+import io.github.theprismsystem.savehalla.start.text
 import io.github.theprismsystem.savehalla.ui.shell.PrimaryButton
 import io.github.theprismsystem.savehalla.ui.shell.SecondaryButton
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 private const val THOR = "thor"
+private const val SU = "su"
 
 private fun starterAction(starter: String): Int =
     when (starter) {
@@ -33,6 +35,8 @@ internal fun ColumnScope.HelperStep(
 ) {
     Body(stringResource(R.string.setup_helper_body))
     val starters = helper.starters
+    // KernelSU and APatch hide su from an app until the player allows it there.
+    if (starters != null && starters.none { it == SU || it == THOR }) Body(stringResource(R.string.setup_allow_root))
     when {
         starters == null || helper.starting -> CircularProgressIndicator(Modifier.size(28.dp), color = Tokens.Primary)
         starters.isEmpty() -> Problem(stringResource(R.string.helper_no_root))
@@ -51,13 +55,10 @@ internal fun ColumnScope.HelperStep(
                 }
             }
     }
-    when (val problem = helper.problem) {
-        LaunchResult.NoRoot -> Problem(stringResource(R.string.helper_no_root))
-        LaunchResult.Denied -> Problem(stringResource(R.string.helper_denied))
-        is LaunchResult.NoReply -> Problem(stringResource(R.string.helper_no_reply))
-        is LaunchResult.Failed -> Problem(stringResource(R.string.helper_failed, problem.reason))
-        is LaunchResult.NameTaken -> Problem(stringResource(R.string.helper_name_taken, problem.app))
-        is LaunchResult.NeedsPlayer -> Body(stringResource(R.string.setup_script_steps, problem.path))
-        else -> Unit
+    val text = helper.problem?.text()
+    when {
+        text == null -> Unit
+        helper.problem is LaunchResult.NeedsPlayer -> Body(stringResource(text.id, text.detail))
+        else -> Problem(stringResource(text.id, text.detail))
     }
 }

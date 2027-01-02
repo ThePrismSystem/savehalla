@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.start
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class StartFileTest {
@@ -24,4 +25,14 @@ class StartFileTest {
 
     @Test
     fun pathIsTheFolderAndTheName() = assertEquals("Download/SaveHalla/start-savehalla.sh", StartFile.PATH)
+
+    @Test
+    fun aFileIsLeftOverOnceItsTimeIsUp() {
+        val made = 1_000_000L
+        assertFalse(StartFile.isLeftOver(made, made))
+        assertFalse(StartFile.isLeftOver(made, made + StartFile.KEPT_MS))
+        assertTrue(StartFile.isLeftOver(made, made + StartFile.KEPT_MS + 1))
+        // Another app can give the file any time.
+        assertTrue(StartFile.isLeftOver(made, made - 1))
+    }
 }

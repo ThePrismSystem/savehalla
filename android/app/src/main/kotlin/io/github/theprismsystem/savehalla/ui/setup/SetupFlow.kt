@@ -74,7 +74,10 @@ data class HelperUi(
     val starters: List<String>? = null,
     val starting: Boolean = false,
     val problem: LaunchResult? = null,
-)
+) {
+    /** Without the steps for a start file that SaveHalla deleted. */
+    fun withoutStartFile() = if (problem is LaunchResult.NeedsPlayer) copy(problem = null) else this
+}
 
 data class GamesUi(
     val filesAccess: Boolean,
