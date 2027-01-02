@@ -83,7 +83,7 @@ internal fun StatusTitle(
 ) {
     BoxWithConstraints {
         if (maxWidth >= ONE_LINE_DP.dp) {
-            TitleRow(mode) {
+            TitleRow(mode, Modifier.fillMaxWidth()) {
                 onUpdate?.let { UpdateReady(it) }
                 Spacer(Modifier.weight(1f))
                 // Gives way to the button, or the filters would run off the row.
@@ -97,7 +97,7 @@ internal fun StatusTitle(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TitleRow(mode, Modifier)
+                    TitleRow(mode)
                     onUpdate?.let { UpdateReady(it) }
                 }
                 Row(
