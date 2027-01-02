@@ -57,7 +57,8 @@ class RecordKeysTest {
         assertEquals(listOf<Byte>(1), io.state?.toList())
         assertEquals("DAMAGED", Refusal.of("DAMAGED").message)
         assertEquals(
-            "Another app uploaded this Xbox save in a form that SaveHalla can't use",
+            "Another app uploaded this Xbox save in a form that SaveHalla can't use. Restore an older save, or play " +
+                "on with the save on this device.",
             Refusal.of("NEEDS_KEY", "xbox_signature_key").message,
         )
         assertEquals("Pick which profile's saves to sync", Refusal.PickProfile(listOf("a", "b")).message)

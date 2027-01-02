@@ -239,10 +239,18 @@ data class GameRecord(
 
     /** Whether a save or state of the game was ever the same here and in RomM. */
     val hasSynced: Boolean
-        get() = hasSyncedSave || states.isNotEmpty()
+        get() = hasSyncedSave || inRommAtMs != null || states.isNotEmpty()
 
-    /** As [hasSynced], without the save states. */
-    val hasSyncedSave: Boolean get() = contentHash != null || pulledSaveId != null || inRommAtMs != null
+    /**
+     * As [hasSynced], without the save states. [pulledAtMs] can be that of a state, so it counts only without
+     * [states]: a record from a restored data folder has nothing but the times.
+     */
+    val hasSyncedSave: Boolean
+        get() =
+            contentHash != null ||
+                pulledSaveId != null ||
+                uploadedAtMs != null ||
+                (pulledAtMs != null && states.isEmpty())
 
     /** When a save or state last went to RomM. */
     val sentAtMs: Long? get() = (states.values.map { it.rommAtMs } + uploadedAtMs).filterNotNull().maxOrNull()

@@ -358,9 +358,33 @@ class SavedGamesTest : ShippedSyncFixture() {
         val key = GameKey(dolphinPkg, quest.path)
         // and only a save state of this one did.
         val synced = GameRecord(9, uploadedAtMs = 5)
-        val stateOnly = GameRecord(9, states = mapOf("GX77.s01" to StateRecord(1, "ab")))
+        val stateOnly = GameRecord(9, states = mapOf("StateSaves/GX77.s01" to StateRecord(1, "ab")), pulledAtMs = 5)
         records.update { it.copy(games = mapOf(key to stateOnly, key.copy(pkg = "org.other") to synced)) }
         quest.delete()
+        now += DAY
+        syncDolphin()
+        assertEquals(mapOf(dolphinPkg to listOf("Quest")), records.read().withoutFile)
+    }
+
+    /** A game with only save states has no save that could be missing in RomM. */
+    @Test
+    fun aGameWithOnlySyncedStatesIsNotCalledMissing() {
+        disc("Game 1.iso", "GX01")
+        val quest = disc("Quest.iso", "GX7701")
+        roms += rom(9, "Quest (USA).iso", "ngc", titleId = "GX7701")
+        put("$dolphinHome/StateSaves/GX7701.s01", "state")
+        syncDolphin()
+        val key = GameKey(dolphinPkg, quest.path)
+        val synced = GameRecord(9, states = mapOf("StateSaves/GX7701.s01" to StateRecord(1, "ab")))
+        records.update { it.copy(games = mapOf(key to synced)) }
+        quest.delete()
+        now += DAY
+        syncDolphin()
+        assertEquals(emptyMap(), records.read().withoutFile)
+        // Nor is it a save of a game that RomM lacks.
+        assertEquals(emptyMap(), records.read().savesWithoutGame)
+        // A state that never went to RomM is missing there.
+        put("$dolphinHome/StateSaves/GX7701.s02", "state")
         now += DAY
         syncDolphin()
         assertEquals(mapOf(dolphinPkg to listOf("Quest")), records.read().withoutFile)

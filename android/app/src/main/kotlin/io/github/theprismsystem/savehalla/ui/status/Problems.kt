@@ -23,8 +23,16 @@ private fun SyncGraph.textOf(
         is Problem.NoGameFile -> line(problem.pkg, context.resources.withoutFile(problem.titles).orEmpty())
         is Problem.OfData -> context.resources.textOf(problem.trouble)
         is Problem.OldCatalog ->
-            context.getString(R.string.status_old_catalog, problem.reason, context.dateOf(problem.readAtMs))
-        is Problem.SignInEnds -> context.getString(R.string.status_sign_in_ends, context.dateOf(problem.atMs))
+            context.getString(
+                if (problem.isAway) R.string.status_old_catalog_away else R.string.status_old_catalog,
+                problem.reason,
+                context.dateOf(problem.readAtMs),
+            )
+        is Problem.SignInEnds ->
+            context.getString(
+                if (problem.hasEnded) R.string.status_sign_in_ended else R.string.status_sign_in_ends,
+                context.dateOf(problem.atMs),
+            )
     }
 }
 

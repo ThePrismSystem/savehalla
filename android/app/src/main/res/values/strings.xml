@@ -24,7 +24,9 @@
     <plurals name="status_scanning"><item quantity="one">Scanning your game folders. One game so far.</item><item quantity="other">Scanning your game folders. %d games so far.</item></plurals>
     <plurals name="status_waiting"><item quantity="one">One emulator is waiting for a connection to RomM.</item><item quantity="other">%d emulators are waiting for a connection to RomM.</item></plurals>
     <string name="status_emulator_failed">%1$s: %2$s</string>
-    <string name="status_old_catalog">SaveHalla can\'t read the list of games in RomM: %1$s. It uses its list from %2$s, so it doesn\'t know newer games. Check that RomM is on. SaveHalla tries again by itself.</string>
+    <string name="status_old_catalog">SaveHalla can\'t read the list of games in RomM: %1$s. It uses its list from %2$s, so it doesn\'t know newer games.</string>
+    <string name="status_old_catalog_away">SaveHalla can\'t read the list of games in RomM: %1$s. It uses its list from %2$s, so it doesn\'t know newer games. Check that RomM is on.</string>
+    <string name="status_sign_in_ended">Your sign-in to RomM ended on %s. To sync again, sign out in Settings, then sign in again.</string>
     <string name="status_sign_in_ends">Your sign-in to RomM ends on %s. After that, saves don\'t sync. To get a new sign-in, sign out in Settings, then sign in again.</string>
     <plurals name="names_and_more"><item quantity="one">%1$s and %2$d more</item><item quantity="other">%1$s and %2$d more</item></plurals>
     <plurals name="status_problems"><item quantity="one">%d problem to check</item><item quantity="other">%d problems to check</item></plurals>
@@ -224,7 +226,7 @@
     <string name="detail_away_core">RomM has a save of this game, but this device has none. To get it, first choose the core that you use for this game. Then open Older saves and choose Restore.</string>
     <string name="reason_no_core_folder">Not in a core\'s folder</string>
     <string name="reason_emulator_off">Emulator is off</string>
-    <string name="games_emulator_off">The save on this device and the one in RomM are different. Turn on the emulator in Emulators, and SaveHalla asks which one to keep.</string>
+    <string name="games_emulator_off">The save on this device and the one in RomM are different. To choose which one to keep, turn on the emulator in Emulators. If you no longer use the emulator, you can leave it off.</string>
     <string name="reason_card_save">No game for this save</string>
     <string name="games_card_save">This save is on a shared memory card. You said that it is from none of your games, or its game has not synced since you answered. To change your answer, select Wrong game?</string>
     <string name="games_no_core_folder">This game\'s save isn\'t in the folder of a core that you have, so RetroArch doesn\'t read it. Move the save to the folder of the core that you use, for example saves/mGBA, or download the core that made it.</string>

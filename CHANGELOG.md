@@ -20,9 +20,9 @@ All notable changes to SaveHalla are documented in this file. The format follows
   does not support their systems. It also names RetroArch systems that SaveHalla cannot back up yet, such as SNES
   and NES.
 - If SaveHalla cannot find the game file of a save, the Status screen now tells you, and tells you what to do.
-- The Status screen now tells you if your sign-in to RomM ends in less than 7 days, if SaveHalla cannot copy its
-  data to your folder, or if it could not read the games in RomM for more than a day. Settings shows when the
-  sign-in ends.
+- The Status screen now tells you if your sign-in to RomM has ended or ends in less than 7 days, if SaveHalla
+  cannot copy its data to your folder, or if it could not read the games in RomM for more than a day. Settings
+  shows when the sign-in ends.
 - If SaveHalla could not read some of the data that you restored, Settings now names the files.
 - If you let SaveHalla upload games, the details of a playlist (`.m3u`) now tell you that SaveHalla cannot send it.
 - Settings now has a Licences page. It names the libraries in SaveHalla, with their licences.
@@ -92,8 +92,8 @@ Wrong or lost saves:
 - If SaveHalla cannot read all saves and you have two files of one game, it no longer uploads the save of one file
   as if the other file had none.
 - The first sync no longer reads the saves of an emulator that is open. It tries again until you close the emulator.
-- If another app uploaded an Xbox save in a form that SaveHalla cannot use, SaveHalla now tells you and does not
-  change the save on the device.
+- If another app uploaded an Xbox save in a form that SaveHalla cannot use, SaveHalla now tells you what to do and
+  does not change the save on the device.
 
 Restores that stopped before they were complete:
 
@@ -120,8 +120,8 @@ Questions about saves and games:
   Before, it asked again.
 - If you choose which save to use in all your emulators while SaveHalla compares them, it no longer forgets your
   answer.
-- If you turn off an emulator, SaveHalla no longer counts its open questions about two different saves. The list
-  shows such a game as not backed up, because its save is not the same as the one in RomM.
+- If you turn off an emulator, SaveHalla no longer counts its open questions about two different saves. The row of
+  such a game says that the emulator is off. Before, it showed the save as synced.
 - SaveHalla no longer asks you to choose between two entries of one game if only one of them has a file in RomM.
 - SaveHalla now reads short regions in file names, such as `(U)`, `(E)` and `(J)`. Before, a Japanese game could
   match the American one in RomM.

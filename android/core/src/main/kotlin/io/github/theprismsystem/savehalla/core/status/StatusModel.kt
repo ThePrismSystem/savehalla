@@ -154,6 +154,16 @@ object StatusModel {
             .distinct()
             .size
 
+    /**
+     * The games in the list of Status that aren't backed up, each once. A game with a conflict in an emulator that
+     * the player turned off says so on its row only.
+     */
+    fun leftOut(rows: List<StatusRow>): Int =
+        rows
+            .filter { it.kind.notBackedUp && it.reason != NotBackedUp.EMULATOR_OFF }
+            .distinctBy { it.path }
+            .size
+
     /** What each watched emulator's last run says is wrong, by package. */
     fun emulatorFailures(
         records: SyncRecords,

@@ -134,6 +134,12 @@ class StatusRowsTest {
         assertEquals(RowKind.UPLOADED, kindOf(GameRecord(1, states = mapOf("a.s01" to StateRecord(1, "ab")))))
         assertEquals(RowKind.UPLOADED, kindOf(GameRecord(1, pulledSaveId = 7)))
         assertEquals(RowKind.UPLOADED, kindOf(GameRecord(1, uploadedAtMs = 7)))
+        // Of a restored record only the time is left.
+        assertEquals(true, GameRecord(1, pulledAtMs = 7).hasSyncedSave)
+        assertEquals(
+            false,
+            GameRecord(1, pulledAtMs = 7, states = mapOf("a.s01" to StateRecord(1, "ab"))).hasSyncedSave,
+        )
         assertEquals(RowKind.DOWNLOADED, kindOf(GameRecord(1, pulledAtMs = 7)))
     }
 

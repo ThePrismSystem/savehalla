@@ -6,6 +6,8 @@ import io.github.theprismsystem.savehalla.core.data.DataTrouble
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import java.io.File
+import java.io.IOException
+import java.security.cert.CertificateException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -48,8 +50,12 @@ class ProblemTest {
     @Test
     fun aSignInThatEndsSoonIsSaid() {
         assertEquals(
-            listOf(Problem.SignInEnds(NOW + DAY)),
+            listOf(Problem.SignInEnds(NOW + DAY, hasEnded = false)),
             problems(settings = settings.copy(signInEndsAtMs = NOW + DAY)),
+        )
+        assertEquals(
+            listOf(Problem.SignInEnds(NOW - DAY, hasEnded = true)),
+            problems(settings = settings.copy(signInEndsAtMs = NOW - DAY)),
         )
         assertEquals(emptyList(), problems(settings = settings.copy(signInEndsAtMs = NOW + 30 * DAY)))
         // The headline says it once RomM no longer takes the sign-in.
@@ -67,11 +73,30 @@ class ProblemTest {
         val blocked = RommException.Blocked()
         val at = { ms: Long -> Problem.Around(catalog = blocked, catalogMs = ms) }
         val old = NOW - 2 * DAY
-        assertEquals(listOf(Problem.OldCatalog(old, blocked.message.orEmpty())), problems(around = at(old)))
+        assertEquals(
+            listOf(Problem.OldCatalog(old, blocked.message.orEmpty(), isAway = false)),
+            problems(around = at(old)),
+        )
         assertEquals(emptyList(), problems(around = at(NOW - DAY / 2)))
         assertEquals(emptyList(), problems(around = at(0)))
         assertEquals(emptyList(), problems(around = Problem.Around(catalogMs = old)))
         assertEquals(emptyList(), problems(settings = settings.copy(deviceId = null), around = at(old)))
+    }
+
+    /** For the rest, the reason itself says what to do. */
+    @Test
+    fun onlyARommThatIsAwayIsToBeCheckedForThat() {
+        val isAway = { e: RommException ->
+            val around = Problem.Around(catalog = e, catalogMs = NOW - 2 * DAY)
+            (problems(around = around).single() as Problem.OldCatalog).isAway
+        }
+        assertEquals(true, isAway(RommException.Unreachable(IOException("timeout"))))
+        assertEquals(true, isAway(RommException.Http(502, null)))
+        assertEquals(false, isAway(RommException.Http(404, null)))
+        assertEquals(false, isAway(RommException.Moved(null)))
+        assertEquals(false, isAway(RommException.TokenUnreadable(IOException("keystore"))))
+        val untrusted = IOException(CertificateException("unknown authority"))
+        assertEquals(false, isAway(RommException.Unreachable(untrusted)))
     }
 
     private companion object {

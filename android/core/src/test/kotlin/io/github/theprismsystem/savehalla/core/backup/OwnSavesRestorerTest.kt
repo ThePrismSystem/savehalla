@@ -84,7 +84,7 @@ class OwnSavesRestorerTest {
     }
 
     private fun assertRefuses(result: RestoreResult) {
-        assertEquals(RestoreResult.Refused(Refusal.of("NOT_FOUND")), result)
+        assertEquals(RestoreResult.Refused(Refusal.OtherGames), result)
         assertEquals(emptyList(), restored)
     }
 
@@ -128,7 +128,11 @@ class OwnSavesRestorerTest {
     @Test
     fun aCardThatCantBeReadIsNotGivenToSigil() {
         val refused = assertIs<RestoreResult.Refused>(restore("psx", "SCUS-94900", "gone".encodeToByteArray()))
-        assertEquals("UNSUPPORTED_FORMAT: gone", refused.why.message)
+        assertEquals(
+            "SaveHalla can't open the save to restore (gone). Restore an older save, or play on with the " +
+                "save on this device.",
+            refused.why.message,
+        )
         assertIs<RestoreResult.Refused>(restore("psx", "SCUS-94900", byteArrayOf(0x50, 0x4B, 3, 4, 9)))
         assertEquals(emptyList(), restored)
     }

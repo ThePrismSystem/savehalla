@@ -392,11 +392,13 @@ search, or you show only the games that are not backed up.
   SaveHalla copies it here if the emulator can read it. In Back up only, open Older saves and choose
   Restore to get it.
 - If a save waits to sync, the details give the reason.
+- "Emulator is off" means that you turned off the emulator while its save and the save in RomM were
+  different. To choose which one to keep, turn on the emulator.
 - If a game in RomM has a save on this device, but SaveHalla cannot find the game file, a line above
   the games tells you. If you still have the file, add its folder in Settings. If the save went to RomM
   before you deleted the file, there is no such line.
-- A line above the games also tells you if your sign-in to RomM ends in less than 7 days, if SaveHalla
-  cannot copy its data to your folder, or if it could not read the games in RomM for more than a day.
+- A line above the games also tells you if your sign-in to RomM has ended or ends in less than 7 days, if
+  SaveHalla cannot copy its data to your folder, or if it could not read the games in RomM for more than a day.
 
 The sentence at the top is about the saves that SaveHalla knows. For an emulator that plays systems
 that SaveHalla cannot back up, such as RetroArch, the Emulators screen names some of these systems.
@@ -764,7 +766,8 @@ folders, so SaveHalla makes the same zip for it that sigil makes from an image. 
 image. Sigil has no list of the games in an image, so SaveHalla reads the names of their folders itself.
 
 On a PlayStation, PlayStation 2 or GameCube memory card, each save has the ID of its game. SaveHalla does
-not restore a backup that has no save with an ID of the game. Nothing on the device changes then.
+not restore a backup that has no save with an ID of the game. Nothing on the device changes then, and the message
+tells you what you can do.
 
 Sigil does not know the saves of Play!, PICO-8, ScummVM, Vita Native and some games of WiiDS. SaveHalla
 packs the files of these saves itself, without a change to them.

@@ -13,6 +13,7 @@ import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.match.catalog
 import io.github.theprismsystem.savehalla.core.retroarch.isFor
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
+import io.github.theprismsystem.savehalla.core.status.StatusModel
 import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.StatusRows
 import io.github.theprismsystem.savehalla.core.status.SyncActivity
@@ -27,8 +28,8 @@ class StatusData(
     val games: List<StatusRow>,
     val catalog: RommCatalog,
 ) {
-    /** How many games the headline says aren't backed up, which are those the list shows for it. */
-    val notBackedUp: Int get() = games.filter { it.kind.notBackedUp }.distinctBy { it.path }.size
+    /** How many games the headline says aren't backed up. */
+    val notBackedUp: Int get() = StatusModel.leftOut(games)
 }
 
 /**
